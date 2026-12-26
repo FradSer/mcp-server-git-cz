@@ -1,0 +1,30 @@
+name: Pull request checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Keep local configuration out of Git
+        run: |
+          python3 scripts/check_env.py
+          git check-ignore --quiet --no-index .env
+          git check-ignore --quiet --no-index .env.local
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+      - name: Verify the lockfile, CLI and distributions
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --no-dev
+          uv run --no-sync mcp-server-git-cz --help
+          uv build --out-dir "$RUNNER_TEMP/dist"
+          python3 scripts/check_env.py "$RUNNER_TEMP/dist"
